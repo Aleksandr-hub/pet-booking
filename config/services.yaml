@@ -1,0 +1,74 @@
+# This file is the entry point to configure your own services.
+# Files in the packages/ subdirectory configure your dependencies.
+
+# Put parameters here that don't need to change on each machine where the app is deployed
+# https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
+parameters:
+    app.jwt_secret: '%env(JWT_SECRET)%'
+    app.jwt_access_ttl: '%env(int:JWT_ACCESS_TTL)%'
+    app.jwt_refresh_ttl: '%env(int:JWT_REFRESH_TTL)%'
+services:
+    # default configuration for services in *this* file
+    _defaults:
+        autowire: true      # Automatically injects dependencies in your services.
+        autoconfigure: true # Automatically registers your services as commands, event subscribers, etc.
+
+    # makes classes in src/ available to be used as services
+    # this creates a service per class whose id is the fully-qualified class name
+    App\:
+        resource: '../src/'
+
+    # Repository binding - реєструємо DoctrineUserRepository як UserRepositoryInterface
+    # Symfony автоматично інжектить DoctrineUserRepository, коли потрібен UserRepositoryInterface
+    App\Domain\Repository\UserRepositoryInterface:
+        alias: App\Infrastructure\Repository\DoctrineUserRepository
+        public: true
+
+    App\Domain\Repository\RefreshTokenRepositoryInterface:
+        alias: App\Infrastructure\Repository\DoctrineRefreshTokenRepository
+        public: true
+
+    # Password hasher binding
+    App\Application\Security\PasswordHasherInterface:
+        alias: App\Infrastructure\Security\NativePasswordHasher
+        public: true
+
+    App\Application\Security\TokenManagerInterface:
+        class: App\Infrastructure\Security\JwtTokenManager
+        arguments:
+            $secret: '%app.jwt_secret%'
+            $accessTokenTtl: '%app.jwt_access_ttl%'
+            $refreshTokenTtl: '%app.jwt_refresh_ttl%'
+        public: true
+
+    App\Domain\Repository\PasswordResetTokenRepositoryInterface:
+        alias: App\Infrastructure\Repository\DoctrinePasswordResetTokenRepository
+        public: true
+
+    App\Application\User\PasswordResetTokenGeneratorInterface:
+        class: App\Infrastructure\Security\RandomPasswordResetTokenGenerator
+
+    App\Application\User\PasswordResetNotifierInterface:
+        class: App\Infrastructure\Notification\LogPasswordResetNotifier
+
+    App\Domain\Booking\Repository\BookingRepositoryInterface:
+        alias: App\Infrastructure\Repository\DoctrineBookingRepository
+
+    App\Application\Booking\Port\AvailabilityGatewayInterface:
+        alias: App\Infrastructure\Availability\RedisAvailabilityGateway
+
+    App\Application\Booking\Port\BookingEventPublisherInterface:
+        alias: App\Infrastructure\Message\LoggingBookingEventPublisher
+
+    redis.booking_availability:
+        class: Redis
+        factory: ['Symfony\Component\Cache\Adapter\RedisAdapter', 'createConnection']
+        arguments:
+            - '%env(resolve:REDIS_AVAILABILITY_DSN)%'
+
+    App\Infrastructure\Availability\RedisAvailabilityGateway:
+        arguments:
+            $redis: '@redis.booking_availability'
+
+    # add more service definitions when explicit configuration is needed
+    # please note that last definitions always *replace* previous ones

@@ -1,0 +1,53 @@
+error:
+  invalid_json: 'Невалідне JSON тіло.'
+  missing_authorization: 'Відсутній або некоректний заголовок авторизації.'
+  invalid_access_token: 'Некоректний access токен.'
+  access_token_required: 'Потрібен access токен.'
+  access_token_subject_missing: 'В access токені відсутній sub.'
+  password_reset_expired: 'Термін дії токена скидання пароля минув.'
+  password_reset_used: 'Токен скидання пароля вже використаний.'
+  invalid_credentials: 'Некоректний email або пароль.'
+  email_in_use: 'Email «%email%» вже використовується.'
+  invalid_refresh_token: 'Refresh токен некоректний або строк дії минув.'
+  user_not_found: 'Користувача не знайдено.'
+  current_password_required: 'Щоб змінити пароль, потрібно вказати поточний пароль.'
+  current_password_invalid: 'Поточний пароль вказано невірно.'
+  password_same: 'Новий пароль має відрізнятися від поточного.'
+
+flash:
+  password_reset_requested: 'Якщо акаунт існує, на email надіслано посилання для скидання.'
+  password_reset_success: 'Пароль успішно змінено.'
+
+form:
+  label:
+    email: 'Email'
+    password: 'Пароль'
+    new_password: 'Новий пароль'
+    refresh_token: 'Refresh токен'
+    token: 'Токен для скидання'
+    first_name: 'Ім’я'
+    last_name: 'Прізвище'
+  error:
+    email:
+      not_blank: 'Email є обов’язковим.'
+      invalid: 'Вкажіть коректний email.'
+      max_length: 'Email не повинен перевищувати {{ limit }} символів.'
+    password:
+      not_blank: 'Пароль є обов’язковим.'
+      length_min: 'Пароль повинен містити щонайменше {{ limit }} символів.'
+    new_password:
+      not_blank: 'Новий пароль є обов’язковим.'
+      length_min: 'Новий пароль повинен містити щонайменше {{ limit }} символів.'
+    refresh_token:
+      not_blank: 'Потрібен refresh токен.'
+    token:
+      not_blank: 'Потрібен токен для скидання.'
+    user_id:
+      not_blank: 'Потрібен ідентифікатор користувача.'
+    first_name:
+      not_blank: 'Ім’я є обов’язковим.'
+      max_length: 'Ім’я не повинно перевищувати {{ limit }} символів.'
+    last_name:
+      not_blank: 'Прізвище є обов’язковим.'
+      max_length: 'Прізвище не повинно перевищувати {{ limit }} символів.'
+

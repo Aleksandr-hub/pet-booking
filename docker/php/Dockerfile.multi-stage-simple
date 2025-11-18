@@ -1,0 +1,129 @@
+# ============================================
+# СПРОЩЕНИЙ ВАРІАНТ Multi-Stage Build
+# Для випадків, коли копіювання extensions проблематичне
+# ============================================
+
+# ============================================
+# STAGE 1: Composer - тільки для встановлення залежностей
+# ============================================
+FROM composer:latest AS composer
+
+WORKDIR /app
+
+# Копіюємо тільки composer файли
+COPY composer.json composer.lock ./
+
+# Встановлюємо залежності (без dev для production)
+ARG APP_ENV=prod
+RUN if [ "$APP_ENV" = "prod" ]; then \
+        composer install --no-dev --no-scripts --no-interaction --prefer-dist --optimize-autoloader; \
+    else \
+        composer install --no-scripts --no-interaction --prefer-dist; \
+    fi
+
+# ============================================
+# STAGE 2: Production - PHP з extensions
+# ============================================
+FROM php:8.4-fpm AS production
+
+# Встановлюємо тільки необхідні пакети для компіляції extensions
+# Але це тільки для компіляції, потім видалимо dev-пакети
+RUN apt-get update && apt-get install -y \
+    libpng-dev \
+    libonig-dev \
+    libxml2-dev \
+    libzip-dev \
+    librdkafka-dev \
+    libmemcached-dev \
+    && docker-php-ext-install \
+        pdo \
+        pdo_mysql \
+        mbstring \
+        exif \
+        pcntl \
+        bcmath \
+        gd \
+        zip \
+        opcache \
+    && pecl install mongodb redis memcached rdkafka apcu \
+    && docker-php-ext-enable mongodb redis memcached rdkafka apcu \
+    && apt-get remove -y \
+        libpng-dev \
+        libonig-dev \
+        libxml2-dev \
+        libzip-dev \
+        librdkafka-dev \
+        libmemcached-dev \
+    && apt-get install -y --no-install-recommends \
+        libpng16-16 \
+        libonig5 \
+        libxml2 \
+        libzip4 \
+        librdkafka1 \
+        libmemcached11 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Копіюємо vendor з composer stage
+COPY --from=composer /app/vendor /var/www/vendor
+
+# Копіюємо додаток
+COPY . /var/www
+
+# Встановлюємо права
+RUN chown -R www-data:www-data /var/www \
+    && chmod -R 755 /var/www
+
+WORKDIR /var/www
+
+EXPOSE 9000
+CMD ["php-fpm"]
+
+# ============================================
+# STAGE 3: Development - з усіма інструментами
+# ============================================
+FROM php:8.4-fpm AS development
+
+# Встановлюємо всі необхідні інструменти
+RUN apt-get update && apt-get install -y \
+    git \
+    curl \
+    libpng-dev \
+    libonig-dev \
+    libxml2-dev \
+    libzip-dev \
+    librdkafka-dev \
+    libmemcached-dev \
+    zip \
+    unzip \
+    && docker-php-ext-install \
+        pdo \
+        pdo_mysql \
+        mbstring \
+        exif \
+        pcntl \
+        bcmath \
+        gd \
+        zip \
+        opcache \
+    && pecl install mongodb redis memcached rdkafka apcu \
+    && docker-php-ext-enable mongodb redis memcached rdkafka apcu \
+    && rm -rf /var/lib/apt/lists/*
+
+# Встановлюємо Composer
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+
+# Копіюємо vendor з composer stage
+COPY --from=composer /app/vendor /var/www/vendor
+
+# Копіюємо додаток
+COPY . /var/www
+
+# Встановлюємо права
+RUN chown -R www-data:www-data /var/www \
+    && chmod -R 755 /var/www
+
+WORKDIR /var/www
+
+EXPOSE 9000
+CMD ["php-fpm"]
+

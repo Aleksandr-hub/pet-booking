@@ -1,0 +1,25 @@
+form:
+  error:
+    email:
+      not_blank: 'Email є обов’язковим.'
+      invalid: 'Вкажіть коректний email.'
+      max_length: 'Email не повинен перевищувати {{ limit }} символів.'
+    password:
+      not_blank: 'Пароль є обов’язковим.'
+      length_min: 'Пароль повинен містити щонайменше {{ limit }} символів.'
+    new_password:
+      not_blank: 'Новий пароль є обов’язковим.'
+      length_min: 'Новий пароль повинен містити щонайменше {{ limit }} символів.'
+    refresh_token:
+      not_blank: 'Потрібен refresh токен.'
+    token:
+      not_blank: 'Потрібен токен для скидання.'
+    user_id:
+      not_blank: 'Потрібен ідентифікатор користувача.'
+    first_name:
+      not_blank: 'Ім’я є обов’язковим.'
+      max_length: 'Ім’я не повинно перевищувати {{ limit }} символів.'
+    last_name:
+      not_blank: 'Прізвище є обов’язковим.'
+      max_length: 'Прізвище не повинно перевищувати {{ limit }} символів.'
+

@@ -1,0 +1,60 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Documentation
+*.md
+docs/
+GETTING_STARTED.md
+PROJECT_SUMMARY.md
+README.md
+SENIOR_KNOWLEDGE_BASE*.md
+INTERVIEW_*.md
+
+# Tests
+tests/
+phpunit.xml
+phpunit.dist.xml
+.phpunit.result.cache
+var/coverage/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*.sublime-*
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Docker
+docker-compose.yml
+docker-compose.override.yml
+compose.override.yaml
+Dockerfile
+.dockerignore
+
+# Cache & Logs
+var/cache/*
+var/log/*
+!var/cache/.gitkeep
+!var/log/.gitkeep
+
+# Vendor (will be copied from builder stage)
+# vendor/
+
+# Node modules (if any)
+node_modules/
+package-lock.json
+yarn.lock
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+.DS_Store
+

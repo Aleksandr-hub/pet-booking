@@ -1,0 +1,108 @@
+# ============================================
+# STAGE 1: Builder - для збірки та встановлення залежностей
+# ============================================
+FROM php:8.4-fpm AS builder
+
+# Встановлюємо всі необхідні інструменти для збірки
+RUN apt-get update && apt-get install -y \
+    git \
+    curl \
+    libpng-dev \
+    libonig-dev \
+    libxml2-dev \
+    libzip-dev \
+    librdkafka-dev \
+    libmemcached-dev \
+    zip \
+    unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+# Встановлюємо PHP extensions
+RUN docker-php-ext-install \
+    pdo \
+    pdo_mysql \
+    mbstring \
+    exif \
+    pcntl \
+    bcmath \
+    gd \
+    zip \
+    opcache
+
+# Встановлюємо PECL extensions
+RUN pecl install mongodb && docker-php-ext-enable mongodb
+RUN pecl install redis && docker-php-ext-enable redis
+RUN pecl install memcached && docker-php-ext-enable memcached
+RUN pecl install rdkafka && docker-php-ext-enable rdkafka
+RUN pecl install apcu && docker-php-ext-enable apcu
+
+# Встановлюємо Composer з офіційного образу
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+
+# Копіюємо тільки файли, необхідні для встановлення залежностей
+WORKDIR /var/www
+COPY composer.json composer.lock ./
+
+# Встановлюємо залежності (без dev-залежностей для production)
+# Використовуємо --no-dev для production, або залишаємо для dev
+ARG APP_ENV=prod
+RUN if [ "$APP_ENV" = "prod" ]; then \
+        composer install --no-dev --no-scripts --no-interaction --prefer-dist --optimize-autoloader; \
+    else \
+        composer install --no-scripts --no-interaction --prefer-dist; \
+    fi
+
+# Копіюємо решту додатку
+COPY . .
+
+# ============================================
+# STAGE 2: Production - мінімальний образ
+# ============================================
+FROM php:8.4-fpm AS production
+
+# Встановлюємо тільки runtime залежності (без git, curl, zip тощо)
+# Тільки бібліотеки, необхідні для роботи extensions
+RUN apt-get update && apt-get install -y \
+    libpng16-16 \
+    libonig5 \
+    libxml2 \
+    libzip4 \
+    librdkafka1 \
+    libmemcached11 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Копіюємо PHP extensions з builder stage
+# Важливо: копіюємо всю структуру PHP extensions
+COPY --from=builder /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
+COPY --from=builder /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
+
+# Копіюємо тільки встановлені vendor залежності (без dev)
+COPY --from=builder /var/www/vendor /var/www/vendor
+
+# Копіюємо додаток (виключаємо непотрібні файли через .dockerignore)
+# Використовуємо .dockerignore для виключення непотрібних файлів
+COPY . /var/www
+
+# Встановлюємо права
+RUN chown -R www-data:www-data /var/www \
+    && chmod -R 755 /var/www
+
+WORKDIR /var/www
+
+EXPOSE 9000
+CMD ["php-fpm"]
+
+# ============================================
+# STAGE 3: Development - з усіма інструментами
+# ============================================
+FROM builder AS development
+
+# В development залишаємо всі інструменти
+# Composer залишається для подальших встановлень
+# Git залишається для composer install з git репозиторіїв
+
+WORKDIR /var/www
+
+EXPOSE 9000
+CMD ["php-fpm"]
+

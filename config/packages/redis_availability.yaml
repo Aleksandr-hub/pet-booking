@@ -1,0 +1,3 @@
+parameters:
+    env(REDIS_AVAILABILITY_DSN): 'redis://redis:6379/0'
+

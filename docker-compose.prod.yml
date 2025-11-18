@@ -1,0 +1,67 @@
+# Production Docker Compose - використовує multi-stage build
+services:
+  php:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile.multi-stage
+      target: production
+      args:
+        APP_ENV: prod
+    container_name: nutriplan-php-prod
+    # НЕ монтуємо volumes в production (код вже в образі)
+    # volumes:
+    #   - ./:/var/www  # Тільки для dev!
+    environment:
+      - APP_ENV=prod
+      - DATABASE_URL=mysql://nutriplan:secret@mysql:3306/nutriplan?serverVersion=8.0
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      - mysql
+      - redis
+    networks:
+      - nutriplan-network
+
+  nginx:
+    image: nginx:alpine
+    container_name: nutriplan-nginx-prod
+    ports:
+      - "8080:80"
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./docker/nginx/conf.d:/etc/nginx/conf.d
+      # В production код вже в PHP образі, тому не монтуємо
+    depends_on:
+      - php
+    networks:
+      - nutriplan-network
+
+  mysql:
+    image: mysql:8.0
+    container_name: nutriplan-mysql-prod
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: nutriplan
+      MYSQL_USER: nutriplan
+      MYSQL_PASSWORD: secret
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - nutriplan-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: nutriplan-redis-prod
+    volumes:
+      - redis-data:/data
+    networks:
+      - nutriplan-network
+
+volumes:
+  mysql-data:
+  redis-data:
+
+networks:
+  nutriplan-network:
+    driver: bridge
+

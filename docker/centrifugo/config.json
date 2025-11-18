@@ -1,0 +1,26 @@
+{
+  "token_hmac_secret_key": "secret-api-key",
+  "api_key": "secret-api-key",
+  "admin_password": "admin",
+  "admin_secret": "admin-secret",
+  "allowed_origins": ["*"],
+  "namespaces": [
+    {
+      "name": "notifications",
+      "publish": true,
+      "presence": true,
+      "join_leave": true,
+      "history_size": 10,
+      "history_ttl": "300s"
+    },
+    {
+      "name": "chat",
+      "publish": true,
+      "presence": true,
+      "join_leave": true,
+      "history_size": 50,
+      "history_ttl": "600s"
+    }
+  ]
+}
+

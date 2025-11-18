@@ -1,0 +1,53 @@
+# Development Docker Compose - використовує multi-stage build з development target
+# Або можна використовувати звичайний Dockerfile з volume mount
+services:
+  php:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile.multi-stage
+      target: development  # Використовуємо development stage
+      args:
+        APP_ENV: dev
+    container_name: nutriplan-php-dev
+    volumes:
+      # Монтуємо код для hot-reload
+      - ./:/var/www
+      - ./docker/php/php.ini:/usr/local/etc/php/php.ini
+    environment:
+      - APP_ENV=dev
+      - DATABASE_URL=mysql://nutriplan:secret@mysql:3306/nutriplan?serverVersion=8.0
+      - MONGODB_URL=mongodb://nutriplan:secret@mongodb:27017
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      - mysql
+      - mongodb
+      - redis
+    networks:
+      - nutriplan-network
+
+  nginx:
+    image: nginx:alpine
+    container_name: nutriplan-nginx-dev
+    ports:
+      - "8080:80"
+    volumes:
+      - ./:/var/www  # Монтуємо для dev
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./docker/nginx/conf.d:/etc/nginx/conf.d
+    depends_on:
+      - php
+    networks:
+      - nutriplan-network
+
+  # ... решта сервісів як в основному docker-compose.yml
+
+volumes:
+  mysql-data:
+  mongodb-data:
+  redis-data:
+
+networks:
+  nutriplan-network:
+    driver: bridge
+

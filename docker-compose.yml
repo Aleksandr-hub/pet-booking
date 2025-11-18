@@ -1,0 +1,233 @@
+services:
+  # PHP-FPM Application
+  php:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    container_name: nutriplan-php
+    working_dir: /var/www
+    volumes:
+      - ./:/var/www
+      - ./docker/php/php.ini:/usr/local/etc/php/php.ini
+    environment:
+      - APP_ENV=${APP_ENV:-dev}
+      - DATABASE_URL=mysql://nutriplan:secret@mysql:3306/nutriplan?serverVersion=8.0
+      - MONGODB_URL=mongodb://nutriplan:secret@mongodb:27017
+      - MONGODB_DB=nutriplan
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - MEMCACHED_HOST=memcached
+      - MEMCACHED_PORT=11211
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=nutriplan
+      - RABBITMQ_PASSWORD=secret
+      - KAFKA_BROKERS=kafka:9092
+      - ELASTICSEARCH_HOST=elasticsearch
+      - ELASTICSEARCH_PORT=9200
+      - CENTRIFUGO_API_URL=http://centrifugo:8000/api
+      - CENTRIFUGO_API_KEY=secret-api-key
+    depends_on:
+      - mysql
+      - mongodb
+      - redis
+      - memcached
+      - rabbitmq
+      - kafka
+      - elasticsearch
+      - centrifugo
+    networks:
+      - nutriplan-network
+
+  # Nginx Web Server
+  nginx:
+    image: nginx:alpine
+    container_name: nutriplan-nginx
+    ports:
+      - "8080:80"
+    volumes:
+      - ./:/var/www
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./docker/nginx/conf.d:/etc/nginx/conf.d
+    depends_on:
+      - php
+    networks:
+      - nutriplan-network
+
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: nutriplan-mysql
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: nutriplan
+      MYSQL_USER: nutriplan
+      MYSQL_PASSWORD: secret
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/my.cnf:/etc/mysql/conf.d/my.cnf
+    command: --default-authentication-plugin=mysql_native_password
+    networks:
+      - nutriplan-network
+
+  # MongoDB
+  mongodb:
+    image: mongo:7
+    container_name: nutriplan-mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: nutriplan
+      MONGO_INITDB_ROOT_PASSWORD: secret
+      MONGO_INITDB_DATABASE: nutriplan
+    volumes:
+      - mongodb-data:/data/db
+    networks:
+      - nutriplan-network
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: nutriplan-redis
+    ports:
+      - "6380:6379"  # Змінено з 6379 на 6380 щоб уникнути конфлікту з hotelfriend
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - nutriplan-network
+
+  # Memcached
+  memcached:
+    image: memcached:alpine
+    container_name: nutriplan-memcached
+    ports:
+      - "11211:11211"
+    networks:
+      - nutriplan-network
+
+  # RabbitMQ Message Broker
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: nutriplan-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"  # Management UI
+    environment:
+      RABBITMQ_DEFAULT_USER: nutriplan
+      RABBITMQ_DEFAULT_PASS: secret
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks:
+      - nutriplan-network
+
+  # Zookeeper (required for Kafka)
+  zookeeper:
+    image: confluentinc/cp-zookeeper:latest
+    container_name: nutriplan-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    volumes:
+      - zookeeper-data:/var/lib/zookeeper
+    networks:
+      - nutriplan-network
+
+  # Kafka Message Broker
+  kafka:
+    image: confluentinc/cp-kafka:latest
+    container_name: nutriplan-kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "9093:9093"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    networks:
+      - nutriplan-network
+
+  # Elasticsearch
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: nutriplan-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - xpack.security.enabled=false
+    ports:
+      - "9201:9200"  # Змінено з 9200 на 9201 щоб уникнути конфлікту з hotelfriend
+      - "9301:9300"  # Змінено з 9300 на 9301 щоб уникнути конфлікту з hotelfriend
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    networks:
+      - nutriplan-network
+
+  # Centrifugo WebSocket Server
+  centrifugo:
+    image: centrifugo/centrifugo:v5
+    container_name: nutriplan-centrifugo
+    ports:
+      - "8001:8000"  # HTTP API
+      - "8002:8001"  # WebSocket
+    volumes:
+      - ./docker/centrifugo/config.json:/centrifugo/config.json
+    command: centrifugo --config=/centrifugo/config.json
+    networks:
+      - nutriplan-network
+
+  # Kafka UI (optional, for monitoring)
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: nutriplan-kafka-ui
+    depends_on:
+      - kafka
+    ports:
+      - "8090:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: nutriplan
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+    networks:
+      - nutriplan-network
+
+  # phpMyAdmin - Database Management UI
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: nutriplan-phpmyadmin
+    depends_on:
+      - mysql
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_USER: nutriplan
+      PMA_PASSWORD: secret
+      MYSQL_ROOT_PASSWORD: root
+    networks:
+      - nutriplan-network
+
+volumes:
+  mysql-data:
+  mongodb-data:
+  redis-data:
+  rabbitmq-data:
+  zookeeper-data:
+  kafka-data:
+  elasticsearch-data:
+
+networks:
+  nutriplan-network:
+    driver: bridge
+
